@@ -15,6 +15,19 @@
   function tree() {      /* the name of the tree you have now, so the pet's hill can grow the same one */
     try { var L = window.look, d = G.store.getState(), n = new Date(), f = L.forest(d, G.state(d, n), day(n)); return f.id === 'valley' ? 'young' + Math.min(12, f.lv) : f.id + (f.awake ? '' : '0'); } catch (e) { return ''; }
   }
+  /* today and the next three days with a time on them, so the phone can show your morning even before this page is open */
+  function ahead(data) {
+    var out = {}, i, d, k, n = 4, first = new Date(), last = new Date(), map, kinds = { 'class': 1, session: 1, exam: 1, google: 1 };
+    if (!G || !G.events) return out;
+    last.setDate(last.getDate() + n - 1);
+    try { map = G.events(data, (data.settings || {}).showGoogleEvents ? G.cal.getState().events : [], day(first), day(last), new Set(Object.keys(kinds))); } catch (e) { return out; }
+    for (i = 0; i < n; i++) {
+      d = new Date(); d.setDate(d.getDate() + i); k = day(d);
+      out[k] = (map.get(k) || []).slice(0, 10).map(function (e) { return { a: e.start ? two(e.start.getHours()) + ':' + two(e.start.getMinutes()) : e.time || '', b: e.end ? two(e.end.getHours()) + ':' + two(e.end.getMinutes()) : '', t: String(e.kind === 'session' ? e.title.split(' — ').slice(1).join(' ') || e.title : e.title || '').replace(' — ', ': ').slice(0, 70), c: String(e.course || '').slice(0, 30), k: e.kind, m: Math.round(e.duration || 0), x: e.kind === 'session' && !!e.done, id: e.kind === 'session' ? String(e.refId) : '' }; });
+    }
+    return out;
+  }
+  function longest(days) { var best = 0, run = 0, was = 0; Object.keys(days).sort().forEach(function (k) { var t = Math.round(Date.parse(k + 'T12:00:00Z') / 864e5); run = t === was + 1 ? run + 1 : 1; was = t; if (run > best) best = run; }); return best; }
   function summary(data, today) {
     var ok = list(data.sessions).filter(function (s) { return (s.status || 'completed') === 'completed'; }), days = {}, mins = 0, streak = 0, d = new Date();
     ok.forEach(function (s) { var k = day(new Date(s.startTime)); days[k] = 1; if (k === today) mins += +s.duration || 0; });
@@ -24,7 +37,10 @@
     var some = open.filter(function (t) { return !t.dueDate; }).sort(function (a, b) { return (a.order || 0) - (b.order || 0); });
     var week = new Date(); week.setDate(week.getDate() - 7);
     var due = list(data.deadlines).filter(function (x) { return x.status !== 'done' && x.dueDate && x.dueDate >= day(week); }).sort(byDate);
+    var real = !(data.ib && data.ib.sample), ticked = list(data.tasks).filter(function (t) { return t.status === 'done'; });
     return {
+      days: ahead(data), did: ticked.filter(function (t) { return t.completedAt && day(new Date(t.completedAt)) === today; }).length,
+      tot: real ? { mins: Math.round(ok.reduce(function (n, s) { return n + (+s.duration || 0); }, 0)), tasks: ticked.length, best: longest(days) } : {},
       day: today, tree: tree(), mins: mins, goal: (data.settings || {}).dailyStudyGoalMinutes || 0, streak: streak,
       count: tasks.length, late: tasks.filter(function (t) { return t.dueDate < today; }).length,
       tasks: tasks.concat(some).slice(0, 12).map(function (t) { return { id: String(t.id), t: String(t.title || '').slice(0, 70), c: String(t.category || '').slice(0, 30), d: t.dueDate || '' }; }),
@@ -60,6 +76,7 @@
       var id = 'ss_dp' + c.id, name = String(c.sub || ''), course = s.courses.filter(function (x) { return x.name.toLowerCase() === name.toLowerCase(); })[0];
       if (s.sessions.some(function (x) { return x.id === id && x.status === 'completed'; })) return;      /* saved already */
       var v = { subject: course ? course.name : name || 'Personal', topic: String(c.what || 'Focus session') }, how = c.rate === 'easy' || c.rate === 'okay' || c.rate === 'difficult' ? c.rate : undefined;
+      if (c.plan && s.sessions.some(function (x) { return x.id === c.plan && x.status !== 'completed'; })) id = c.plan;      /* it was already in the plan */
       if (!s.sessions.some(function (x) { return x.id === id; })) s.addSession({ id: id, subject: v.subject, topic: v.topic, startTime: c.start, duration: c.min, studyMethod: 'active-recall', status: 'planned' });
       s.completeSession({ sessionId: id, subject: v.subject, topic: v.topic, method: 'active-recall', minutes: c.min, startedAt: c.start, difficulty: how });
     }
