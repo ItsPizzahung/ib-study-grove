@@ -75,7 +75,7 @@
     post('/wait', body).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (r) {
       if (!on || me !== turnNo) return;
       if (r.off) { turn(false, true); return; }
-      info.games = r.games; info.n = r.n; if (r.fed >= 100) fed(); info.at = Date.now();
+      info.games = r.games; info.n = r.n; if (r.fed >= 100) fed(); cards(r); info.at = Date.now();
       if (r.rest) { info.state = 'game'; draw(); later(r.rest * 1000); return; }
       if (info.state !== 'on') { info.state = 'on'; last = ''; }
       (r.do || []).forEach(function (c) { try { act(c); done.push(c.id); } catch (e) { bad.push(c.id); } });
@@ -88,6 +88,15 @@
     });
   }
   function fed() { var g = G.store.getState().ib.grove; if (!(g.berries >= 100)) G.patch('grove', { berries: 100 }); }      /* a hundred berries for the pet: that grows a tree */
+  /* flashcards: how many you did in Anki on each day. They count as work, so the tree grows. Saved every tenth card or every few minutes, not on each one */
+  var cardsAt = 0;
+  function cards(r) {
+    var c = r.cards && typeof r.cards === 'object' ? r.cards : null, now = JSON.stringify(c), have = G.store.getState().ib.grove.anki || {}, a = r.anki || {}, add = {}, big = false, some = false;
+    if (now !== JSON.stringify(window.deskpetCards || null)) { window.deskpetCards = c; window.dispatchEvent(new Event('deskpet-cards')); }
+    Object.keys(a).forEach(function (d) { var n = Math.min(9999, Math.floor(+a[d] || 0)), was = +have[d] || 0; if (!/^\d{4}-\d\d-\d\d$/.test(d) || n <= was) return; add[d] = n; some = true; if (Math.floor(n / 10) > Math.floor(was / 10)) big = true; });
+    if (!some || !big && Date.now() - cardsAt < 240000 || !(window.look && window.look.ready && window.look.ready(G.cloud.getState()))) return;
+    cardsAt = Date.now(); G.patch('grove', { anki: Object.assign({}, have, add) });
+  }
   function later(ms) { clearTimeout(laterT); laterT = setTimeout(function () { laterT = 0; wait(true); }, ms); }
 
   /* ---- switching on and off ---- */
@@ -113,7 +122,7 @@
       if (navigator.locks) navigator.locks.request('deskpet-link', { signal: ctl.signal }, go).catch(function () { }); else go();
     } else {
       offs.forEach(function (f) { f(); }); offs = []; window.removeEventListener('storage', heard); clearTimeout(soonT); clearTimeout(laterT); soonT = laterT = 0;
-      ctl.abort(); ctl = null; if (stopLead) stopLead(); stopLead = null; lead = false; info.state = 'off';
+      window.deskpetCards = null; window.dispatchEvent(new Event('deskpet-cards')); ctl.abort(); ctl = null; if (stopLead) stopLead(); stopLead = null; lead = false; info.state = 'off';
       if (!quiet) fetch(TO + '/wait', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ on: false, done: done }) }).catch(function () { });      /* one goodbye, so the phone knows */
       done = [];
     }

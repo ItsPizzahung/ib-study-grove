@@ -93,7 +93,7 @@
     };
 
     /* Watches for new trees. It only writes once this device has the newest data from your other ones. */
-    const born = Date.now(), ready = c => c.status === 'synced' || (c.status === 'off' && Date.now() - born > 6000);
+    const born = Date.now(), ready = c => c.status === 'synced' || (c.status === 'off' && Date.now() - born > 6000); L.ready = ready;
     L.Keeper = function Keeper() {
       const { data, s, f, today, facts } = useForest(), route = g.route(), cloud = g.cloud(), timer = g.timer(x => x.open), [, wake] = R.useState(0), o = data.ib.grove, sample = !!data.ib.sample;
       R.useLayoutEffect(() => { if (L.current !== f.id) { L.current = f.id; L.save({ tree: f.id }); L.repaint(); } }, [f.id]);
