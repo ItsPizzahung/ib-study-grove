@@ -12,6 +12,9 @@
   function byDate(a, b) { return a.dueDate < b.dueDate ? -1 : a.dueDate > b.dueDate ? 1 : 0; }
 
   /* ---- what Deskpet gets to know: numbers, dates and short titles ---- */
+  function tree() {      /* the name of the tree you have now, so the pet's hill can grow the same one */
+    try { var L = window.look, d = G.store.getState(), n = new Date(), f = L.forest(d, G.state(d, n), day(n)); return f.id === 'valley' ? 'young' + Math.min(12, f.lv) : f.id + (f.awake ? '' : '0'); } catch (e) { return ''; }
+  }
   function summary(data, today) {
     var ok = list(data.sessions).filter(function (s) { return (s.status || 'completed') === 'completed'; }), days = {}, mins = 0, streak = 0, d = new Date();
     ok.forEach(function (s) { var k = day(new Date(s.startTime)); days[k] = 1; if (k === today) mins += +s.duration || 0; });
@@ -22,7 +25,7 @@
     var week = new Date(); week.setDate(week.getDate() - 7);
     var due = list(data.deadlines).filter(function (x) { return x.status !== 'done' && x.dueDate && x.dueDate >= day(week); }).sort(byDate);
     return {
-      day: today, mins: mins, goal: (data.settings || {}).dailyStudyGoalMinutes || 0, streak: streak,
+      day: today, tree: tree(), mins: mins, goal: (data.settings || {}).dailyStudyGoalMinutes || 0, streak: streak,
       count: tasks.length, late: tasks.filter(function (t) { return t.dueDate < today; }).length,
       tasks: tasks.concat(some).slice(0, 12).map(function (t) { return { id: String(t.id), t: String(t.title || '').slice(0, 70), c: String(t.category || '').slice(0, 30), d: t.dueDate || '' }; }),
       due: due.slice(0, 4).map(function (x) { return { t: String(x.title || '').slice(0, 70), c: String(x.course || '').slice(0, 30), d: x.dueDate }; })
@@ -72,7 +75,7 @@
     post('/wait', body).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (r) {
       if (!on || me !== turnNo) return;
       if (r.off) { turn(false, true); return; }
-      info.games = r.games; info.n = r.n; info.at = Date.now();
+      info.games = r.games; info.n = r.n; if (r.fed >= 100) fed(); info.at = Date.now();
       if (r.rest) { info.state = 'game'; draw(); later(r.rest * 1000); return; }
       if (info.state !== 'on') { info.state = 'on'; last = ''; }
       (r.do || []).forEach(function (c) { try { act(c); done.push(c.id); } catch (e) { bad.push(c.id); } });
@@ -84,6 +87,7 @@
       if (!on || me !== turnNo) return; info.state = 'gone'; last = ''; draw(); later(45000);
     });
   }
+  function fed() { var g = G.store.getState().ib.grove; if (!(g.berries >= 100)) G.patch('grove', { berries: 100 }); }      /* a hundred berries for the pet: that grows a tree */
   function later(ms) { clearTimeout(laterT); laterT = setTimeout(function () { laterT = 0; wait(true); }, ms); }
 
   /* ---- switching on and off ---- */
