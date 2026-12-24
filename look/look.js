@@ -13,7 +13,7 @@
     { id: 'plan', name: 'Plan', tabs: [['plan', 'Trail'], ['calendar', 'Calendar'], ['tasks', 'Tasks'], ['deadlines', 'Deadlines']] },
     { id: 'subjects', name: 'Subjects', tabs: [['courses', 'Subjects'], ['results', 'Results'], ['points', 'Points'], ['study', 'Revision'], ['slides', 'Notes and slides'], ['notes', 'Notebook']] },
     { id: 'diploma', name: 'Diploma', tabs: [['core', 'IA, EE, TOK, CAS'], ['exams', 'Exams'], ['uni', 'University']] },
-    { id: 'grove', name: 'Grove', tabs: [['grove', 'Treehouse'], ['games', 'Games']] }
+    { id: 'grove', name: 'Grove', tabs: [['grove', 'Treehouse'], ['trees', 'Trees'], ['games', 'Games']] }
   ];
   const FULL = ['home', 'plan', 'grove'];
   const placeOf = r => PLACES.find(p => p.tabs.some(t => t[0] === r));
@@ -28,16 +28,18 @@
   /* ---------- time of day and theme ---------- */
   L.when = d => { const s = saved().when; if (s && s !== 'auto') return s; const t = d.getHours(); return t >= 6 && t < 18 ? 'day' : t >= 18 && t < 23 ? 'night' : 'midnight'; };
   L.theme = () => L.themes[L.current] || L.themes.valley;
-  L.current = 'valley';
+  L.current = L.themes[saved().tree] ? saved().tree : 'valley';
   const listeners = new Set(); let version = 0;
   L.repaint = () => { const w = L.when(new Date()); L.now = w; L.paint(L.theme()[w]); version++; listeners.forEach(f => f()); };
   const useVersion = () => R.useSyncExternalStore(f => { listeners.add(f); return () => listeners.delete(f); }, () => version);
   const useSize = () => { const [s, set] = R.useState([innerWidth, innerHeight]); R.useEffect(() => { let t; const f = () => { clearTimeout(t); t = setTimeout(() => set([document.documentElement.clientWidth, innerHeight]), 60); }; f(); addEventListener('resize', f); return () => { clearTimeout(t); removeEventListener('resize', f); }; }, []); return s; };
   L.useVersion = useVersion; L.useSize = useSize;
   const Scene = p => {
-    const v = useVersion(), html = R.useMemo(() => L.scene({ theme: L.theme()[L.now], when: L.now, tree: L.theme().tree, ...p }), [v, JSON.stringify(p)]);
+    const v = useVersion(), html = R.useMemo(() => L.scene({ tree: L.current, when: L.now, theme: L.themes[p.tree || L.current][p.when || L.now], ...p }), [v, JSON.stringify(p)]);
     return h('div', { className: 'lk-scene', style: { height: p.H }, dangerouslySetInnerHTML: { __html: html } });
   };
+
+  L.Scene = Scene;
 
   /* ---------- top bar ---------- */
   const link = (route, props, ...kids) => h('a', { href: '#' + route, onClick: e => { e.preventDefault(); g.go(route); }, ...props }, ...kids);
@@ -54,9 +56,9 @@
         link('home', { className: 'lk-mark' }, data.settings.name ? `${data.settings.name}'s Grove` : 'Study Grove'), places('lk-places'),
         h('div', { className: 'lk-tools' }, tool('search', 'Search (Ctrl K)', () => ui.setCommand(true)), tool('add', 'Add something', () => ui.setQuickAdd(true)), tool('settings', 'Settings', () => g.go('preferences'), route === 'preferences'))),
       tabs.length > 1 && h('nav', { className: 'lk-tabs', 'aria-label': place.name }, h('div', null, tabs.map(t => link(t[0], { key: t[0], 'aria-current': t[0] === route ? 'page' : undefined }, t[1], badges[t[0]] ? h('b', null, badges[t[0]]) : null)))),
-      places('lk-bottom'));
+      places('lk-bottom'), h(L.Keeper));
   }
-  const typing = e => { const t = e.target; return e.ctrlKey || e.metaKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) || document.querySelector('[role=dialog]'); };
+  const typing = e => { const t = e.target; return e.ctrlKey || e.metaKey || e.altKey || (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) || document.querySelector('[role=dialog], dialog[open]'); };
   const keys = e => { const i = '12345'.indexOf(e.key); if (e.key.length !== 1 || i < 0 || typing(e)) return; e.preventDefault(); g.go(PLACES[i].tabs[0][0]); };
 
   /* ---------- shared bits ---------- */
@@ -152,10 +154,10 @@
   function Today() {
     useVersion(); const data = g.data(), now = g.now(), day = useDay(data, now), care = L.care(data, now), [W, H] = useSize(), panel = R.useRef(null), [box, setBox] = R.useState(null), phone = W < 760;
     R.useLayoutEffect(() => { const el = panel.current; if (!el) return; const f = () => { const r = el.getBoundingClientRect(), t = Math.round(r.top + scrollY), b = Math.round(r.bottom + scrollY); setBox(o => o && o.t === t && o.b === b ? o : { t, b }); }; f(); const w = new ResizeObserver(f); w.observe(el); return () => w.disconnect(); }, [W, H]);
-    const st = care.s.stage, x = Math.round(phone ? W * .73 : W * .66), room = box ? box.t - (phone ? 210 : 96) : 0, small = 1.5 - .5 * Math.min(1, Math.max(0, st.level - 3) / 11);
+    const st = care.s.stage, { f, facts } = L.useForest(), themed = f.id !== 'valley', x = Math.round(phone ? W * (themed ? .68 : .73) : W * .66), room = box ? box.t - (phone ? 210 : 96) : 0, small = themed ? 1 : 1.5 - .5 * Math.min(1, Math.max(0, st.level - 3) / 11);
     return h('div', { className: 'lk-today' },
-      box && h(Scene, { W, H: Math.max(H, box.b + 62), ground: box.t + 6, x, size: +Math.max(.35, Math.min(phone ? .72 : 1.35, room / 330) * small).toFixed(2), phone, level: st.level }),
-      h('div', { className: 'lk-sky' }, h(Hero, { data, now, day, care }), h('div', { className: 'lk-tree' }, link('grove', { className: 'lk-level' }, h('b', null, st.name), h('span', null, `Level ${st.level + 1}${st.next ? `, ${plural(Math.ceil(st.next.xp - care.s.xp), 'growth', 'growth')} to go` : ''}`)), h(L.Care, { care }))),
+      box && h(Scene, { W, H: Math.max(H, box.b + 62), ground: box.t + 6, x, size: +Math.max(.35, Math.min(phone ? themed ? .62 : .72 : 1.35, room / 330) * small).toFixed(2), phone, level: Math.min(st.level, 12), tree: f.id, awake: f.awake, ...facts }),
+      h('div', { className: 'lk-sky' }, h(Hero, { data, now, day, care }), h('div', { className: 'lk-tree' }, link('grove', { className: 'lk-level' }, h('b', null, themed ? L.themes[f.id].name : st.name), h('span', null, `Level ${st.level + 1}${st.next ? `, ${plural(Math.ceil(st.next.xp - care.s.xp), 'growth', 'growth')} to go` : ''}`)), h(L.Care, { care }))),
       h('div', { className: 'lk-panel', ref: panel }, h(Day, { data, now, day }), h(Todo, { data, now }), h(Coming, { data, now })),
       h(More, { data }));
   }
@@ -165,16 +167,17 @@
     useVersion(); const on = document.documentElement.classList.contains('lk'), w = saved().when || 'auto';
     return h('div', { id: 'look-settings' }, h(g.Section, { title: 'Look', description: 'How Study Grove looks on this device.' },
       h('label', { className: 'flex items-center gap-2 text-sm' }, h('input', { type: 'checkbox', className: 'h-4 w-4', checked: !on, onChange: e => { save({ classic: e.target.checked }); location.reload(); } }), 'Classic look, with the long menu on the left'),
-      on && h('div', null, h('p', { className: 'mb-1 text-sm font-semibold' }, 'Time of day'), h(g.Segmented, { label: 'Time of day', value: w, onChange: v => { save({ when: v }); L.repaint(); }, options: [{ value: 'auto', label: 'Follow the clock' }, { value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }, { value: 'midnight', label: 'Midnight' }] }))));
+      on && h('div', null, h('p', { className: 'mb-1 text-sm font-semibold' }, 'Time of day'), h(g.Segmented, { label: 'Time of day', value: w, onChange: v => { save({ when: v }); L.repaint(); }, options: [{ value: 'auto', label: 'Follow the clock' }, { value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }, { value: 'midnight', label: 'Midnight' }] })), on && h('p', { className: 'text-sm' }, 'Colours come from your tree. ', h('a', { href: '#trees', className: 'font-semibold underline' }, 'Choose a tree'))));
   }
 
   /* called by the page just before it draws for the first time */
   L.start = grove => {
     g = L.g = grove; R = g.React; h = L.h = R.createElement; const on = !saved().classic; if (on) document.documentElement.classList.add('lk');
+    if (g.stageFor) { g.stageFor = L.stage; g.workEvents = L.moreEvents(g.workEvents); }
     queueMicrotask(() => {
       try {
         const Old = g.PAGES.preferences; g.PAGES.preferences = () => h('div', { className: 'lk-settings' }, h(LookSettings), h(Old)); if (!on) return;
-        L.old = { grove: g.PAGES.grove }; L.parts(); g.PAGES.home = Today; g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint();
+        L.old = { grove: g.PAGES.grove }; L.parts(); L.forestParts(); g.PAGES.trees = L.Trees; g.ROUTES.push('trees'); g.PAGES.home = Today; g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint();
         setInterval(() => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }); addEventListener('keydown', keys);
       } catch (e) { console.error('The new look could not start, showing the classic one.', e); document.documentElement.classList.remove('lk'); }
     });
