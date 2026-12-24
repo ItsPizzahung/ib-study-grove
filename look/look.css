@@ -12,6 +12,8 @@ html.lk:not(.lk-full) #main { position: relative; z-index: 1; }
 html.lk.lk-full #main { max-width: none; padding: 0; }
 .lk-scene { position: absolute; left: 0; top: 0; width: 100%; overflow: hidden; pointer-events: none; }
 .lk-scene svg { display: block; }
+.lk-air { position: absolute; left: 0; top: 0; width: 100%; pointer-events: none; }
+.lk-party { position: fixed; inset: 0; z-index: 60; pointer-events: none; }
 .lk-top, .lk-tabs, .lk-sky, .lk-panel, .lk-more, .lk-plan, .lk-home, .lk-window { position: relative; z-index: 1; }
 .lk button { cursor: pointer; }
 
@@ -172,7 +174,7 @@ html.lk .lk-window > svg { display: block; width: 100%; height: auto; border: 6p
 .lk-grid li > span { color: rgb(var(--ink-3)); }
 .lk-grid em { font: 400 40px/62px var(--font-display); color: rgb(var(--ink-3)); }
 .lk-garden-page { max-width: 1180px; margin: 0 auto; padding: 0 24px 60px; }
-.lk-garden-page > :not(.lk-scene) { position: relative; z-index: 1; }
+.lk-garden-page > :not(.lk-scene, .lk-air) { position: relative; z-index: 1; }
 .lk-back { height: 42px; padding: 0 20px; margin-bottom: 40px; border-radius: 21px; background: var(--lk-panel); color: rgb(var(--ink)); font-weight: 600; }
 
 @media (max-height: 760px) and (min-width: 1000px) { .lk-panel > section { padding: 15px 24px 12px; font-size: 16px; } .lk-panel header { margin-bottom: 8px; } .lk-sky { min-height: 230px; } .lk-hero h1 { font-size: clamp(30px, 3.3vw, 46px); } .lk-go { margin-top: 16px; } }
@@ -230,3 +232,13 @@ html.lk-dark .lk-trees .off img { filter: brightness(0) invert(1); opacity: .13;
 @keyframes lk-open { from { clip-path: circle(0 at 63% 74%); } to { clip-path: circle(120% at 63% 74%); } }
 @media (max-width: 759px) { .lk-trees ul { grid-template-columns: 1fr 1fr; gap: 18px 12px; } .lk-trees b { font-size: 16.5px; } .lk-trees span { font-size: 14px; } .lk-card { padding: 20px 22px; } .lk-card h2 { font-size: 31px; } .lk-times button { padding: 0 13px; } }
 @media (prefers-reduced-motion: reduce) { .lk-view.new .lk-scene, .lk-view.new .lk-card { animation: none; } }
+
+/* animations on: small answers under your finger. Off: nothing on the page moves, in the classic look too */
+html.lk-move .lk-bar i { transition: width .7s cubic-bezier(.2, .7, .2, 1); }
+html.lk-move :is(.lk-go, .lk-care) button { transition: transform .12s ease-out; }
+html.lk-move :is(.lk-go, .lk-care) button:active { transform: scale(.96); }
+html.lk-move .lk-todo li.done input { animation: lk-pop .28s ease-out; }
+@keyframes lk-pop { 40% { transform: scale(1.3); } }
+html.lk-still *, html.lk-still *::before, html.lk-still *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
+html.lk-still :is(.gv-fall, .gv-drop, .gv-fly) { display: none; }
+html.lk-still .gv-pop { animation: none !important; }

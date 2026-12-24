@@ -36,7 +36,7 @@
   L.useVersion = useVersion; L.useSize = useSize;
   const Scene = p => {
     const v = useVersion(), html = R.useMemo(() => L.scene({ tree: L.current, when: L.now, theme: L.themes[p.tree || L.current][p.when || L.now], ...p }), [v, JSON.stringify(p)]);
-    return h('div', { className: 'lk-scene', style: { height: p.H }, dangerouslySetInnerHTML: { __html: html } });
+    return h(R.Fragment, null, h('div', { className: 'lk-scene', style: { height: p.H }, dangerouslySetInnerHTML: { __html: html } }), p.band ? null : h(L.Air, { W: p.W, H: p.H, ground: p.ground, x: p.x, size: p.size, phone: p.phone, tree: p.tree || L.current, when: p.when || L.now }));
   };
 
   L.Scene = Scene;
@@ -45,7 +45,7 @@
   const link = (route, props, ...kids) => h('a', { href: '#' + route, onClick: e => { e.preventDefault(); g.go(route); }, ...props }, ...kids);
   function Nav() {
     const route = g.route(), place = placeOf(route), badges = g.badges(), data = g.data(), [W] = useSize(), hidden = new Set((data.settings.navLayout || []).filter(r => r.hidden).map(r => r.route)), ui = g.ui.getState();
-    R.useLayoutEffect(() => { const d = document.documentElement; d.dataset.lkRoute = route; d.classList.toggle('lk-full', FULL.includes(route)); }, [route]);
+    R.useLayoutEffect(() => { const d = document.documentElement; d.dataset.lkRoute = route; d.classList.toggle('lk-full', FULL.includes(route)); requestAnimationFrame(() => L.arrive(route)); }, [route]);
     const count = p => p.tabs.reduce((n, t) => n + (hidden.has(t[0]) ? 0 : badges[t[0]] || 0), 0);
     const tabs = place && !['home', 'grove'].includes(route) ? place.tabs.filter(t => t[0] === route || !hidden.has(t[0])) : [];
     const places = cls => h('nav', { className: cls, 'aria-label': 'Main' }, PLACES.map((p, i) => link(p.tabs[0][0], { key: p.id, className: 'lk-place', 'aria-current': p === place ? 'page' : undefined, title: `${p.name} (${i + 1})` }, h(Icon, { n: p.id }), h('span', null, p.name), count(p) > 0 && p.id === 'plan' ? h('b', { 'aria-label': `${count(p)} due` }, count(p)) : null)));
@@ -79,8 +79,8 @@
   L.care = (data, now) => {
     const s = g.state(data, now), o = data.ib.grove, key = g.key(now);
     return {
-      s, water: () => s.watered || (g.patch('grove', { waterDays: [...o.waterDays, key].slice(-400) }), g.toast(`Watered. +3 growth, +${3 + s.upgrades.rain * 5} acorns`, { tone: 'success' })),
-      pick: () => { if (!s.fruit.length) return; const n = s.fruit.reduce((a, f) => a + f.value, 0); g.patch('grove', { harvested: s.fruitTotal, harvestedAcorns: (o.harvestedAcorns || 0) + n }); g.toast(`Picked ${s.fruit.length} fruit: +${n} acorns`, { tone: 'success' }); }
+      s, water: () => s.watered || (L.rainOn(), g.patch('grove', { waterDays: [...o.waterDays, key].slice(-400) }), g.toast(`Watered. +3 growth, +${3 + s.upgrades.rain * 5} acorns`, { tone: 'success' })),
+      pick: () => { if (!s.fruit.length) return; L.dropFruit(s.fruit.length); const n = s.fruit.reduce((a, f) => a + f.value, 0); g.patch('grove', { harvested: s.fruitTotal, harvestedAcorns: (o.harvestedAcorns || 0) + n }); g.toast(`Picked ${s.fruit.length} fruit: +${n} acorns`, { tone: 'success' }); }
     };
   };
   L.Care = ({ care }) => h('div', { className: 'lk-care' }, care.s.fruit.length ? h('button', { type: 'button', onClick: care.pick }, `Pick ${care.s.fruit.length} fruit`) : null, care.s.watered ? null : h('button', { type: 'button', onClick: care.water }, 'Water the tree'));
@@ -150,7 +150,7 @@
   }
   function More({ data }) {
     const [open, set] = R.useState(!!saved().more), skip = ['nextup', 'grove', 'today', 'priorities', 'due'], cards = g.homeRows(data.settings.homeLayout).filter(r => !r.hidden && !skip.includes(r.id)), box = R.useRef(null);
-    const flip = () => { save({ more: !open }); set(!open); if (!open) setTimeout(() => box.current && box.current.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 30); };
+    const flip = () => { save({ more: !open }); set(!open); if (!open) setTimeout(() => box.current && box.current.scrollIntoView({ behavior: L.moving() ? 'smooth' : 'auto' }), 30); };
     return h('div', { className: 'lk-more' }, h('button', { type: 'button', 'aria-expanded': open, onClick: flip }, open ? 'Show less' : 'Check-in, quests, results and more'),
       open && h('div', { ref: box, className: 'lk-cards' }, cards.map(r => { const C = g.HOME_CARDS.find(c => c.id === r.id).Comp; return h('div', { key: r.id, className: r.span >= 7 ? 'wide' : '' }, h(C, {})); })));
   }
@@ -167,15 +167,16 @@
 
   /* ---------- Settings > Look ---------- */
   function LookSettings() {
-    useVersion(); const on = document.documentElement.classList.contains('lk'), w = saved().when || 'auto';
+    useVersion(); const on = document.documentElement.classList.contains('lk'), w = saved().when || 'auto', [moves, setMoves] = R.useState(L.moving());
     return h('div', { id: 'look-settings' }, h(g.Section, { title: 'Look', description: 'How Study Grove looks on this device.' },
       h('label', { className: 'flex items-center gap-2 text-sm' }, h('input', { type: 'checkbox', className: 'h-4 w-4', checked: !on, onChange: e => { save({ classic: e.target.checked }); location.reload(); } }), 'Classic look, with the long menu on the left'),
+      h('div', null, h('label', { className: 'flex items-center gap-2 text-sm' }, h('input', { type: 'checkbox', className: 'h-4 w-4', checked: moves, onChange: e => { L.setMotion(e.target.checked); setMoves(e.target.checked); } }), 'Animations'), h('p', { className: 'mt-1 text-sm text-ink-3' }, on ? 'Weather around your tree, and small movements when you tick something off or change page. It stops by itself while this tab is hidden.' : 'Small movements on the page.')),
       on && h('div', null, h('p', { className: 'mb-1 text-sm font-semibold' }, 'Time of day'), h(g.Segmented, { label: 'Time of day', value: w, onChange: v => { save({ when: v }); L.repaint(); }, options: [{ value: 'auto', label: 'Follow the clock' }, { value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }, { value: 'midnight', label: 'Midnight' }] })), on && h('p', { className: 'text-sm' }, 'Colours come from your tree. ', h('a', { href: '#trees', className: 'font-semibold underline' }, 'Choose a tree'))));
   }
 
   /* called by the page just before it draws for the first time */
   L.start = grove => {
-    g = L.g = grove; R = g.React; h = L.h = R.createElement; const on = !saved().classic; if (on) document.documentElement.classList.add('lk');
+    g = L.g = grove; R = g.React; h = L.h = R.createElement; const on = !saved().classic; if (on) document.documentElement.classList.add('lk'); L.applyMotion();
     if (g.stageFor) { g.stageFor = L.stage; g.workEvents = L.moreEvents(g.workEvents); }
     queueMicrotask(() => {
       try {
