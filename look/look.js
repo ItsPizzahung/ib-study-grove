@@ -16,6 +16,7 @@
     { id: 'grove', name: 'Grove', tabs: [['grove', 'Treehouse'], ['trees', 'Trees'], ['games', 'Games']] }
   ];
   const FULL = ['home', 'plan', 'grove'];
+  const ORDER = PLACES.flatMap(p => p.tabs.map(t => t[0])), at = r => ORDER.includes(r) ? ORDER.indexOf(r) : 99;      /* Settings is at the far right */
   const placeOf = r => PLACES.find(p => p.tabs.some(t => t[0] === r));
   const ICON = {
     today: 'M12 7a5 5 0 1 0 0 10a5 5 0 0 0 0-10M12 1.5v2M12 20.5v2M1.5 12h2M20.5 12h2M4.6 4.6L6 6M18 18l1.4 1.4M19.4 4.6L18 6M6 18l-1.4 1.4', plan: 'M4 20c8 0 2-8 9-9M16 11V3l5 2.500l-5 2.500M4 20h.01M9 17h.01',
@@ -45,7 +46,8 @@
   const link = (route, props, ...kids) => h('a', { href: '#' + route, onClick: e => { e.preventDefault(); g.go(route); }, ...props }, ...kids);
   function Nav() {
     const route = g.route(), place = placeOf(route), badges = g.badges(), data = g.data(), [W] = useSize(), hidden = new Set((data.settings.navLayout || []).filter(r => r.hidden).map(r => r.route)), ui = g.ui.getState();
-    R.useLayoutEffect(() => { const d = document.documentElement; d.dataset.lkRoute = route; d.classList.toggle('lk-full', FULL.includes(route)); requestAnimationFrame(() => L.arrive(route)); }, [route]);
+    const was = R.useRef(null); if (was.current !== null && was.current !== route) L.leave();   /* the old page is still on screen here */
+    R.useLayoutEffect(() => { const d = document.documentElement; d.dataset.lkRoute = route; d.classList.toggle('lk-full', FULL.includes(route)); const from = was.current; was.current = route; const id = requestAnimationFrame(() => L.arrive(route, from === null ? 0 : Math.sign(at(route) - at(from)))); return () => cancelAnimationFrame(id); }, [route]);   /* the page itself is drawn just after the menu */
     const count = p => p.tabs.reduce((n, t) => n + (hidden.has(t[0]) ? 0 : badges[t[0]] || 0), 0);
     const tabs = place && !['home', 'grove'].includes(route) ? place.tabs.filter(t => t[0] === route || !hidden.has(t[0])) : [];
     const places = cls => h('nav', { className: cls, 'aria-label': 'Main' }, PLACES.map((p, i) => link(p.tabs[0][0], { key: p.id, className: 'lk-place', 'aria-current': p === place ? 'page' : undefined, title: `${p.name} (${i + 1})` }, h(Icon, { n: p.id }), h('span', null, p.name), count(p) > 0 && p.id === 'plan' ? h('b', { 'aria-label': `${count(p)} due` }, count(p)) : null)));

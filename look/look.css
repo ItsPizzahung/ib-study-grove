@@ -242,3 +242,10 @@ html.lk-move .lk-todo li.done input { animation: lk-pop .28s ease-out; }
 html.lk-still *, html.lk-still *::before, html.lk-still *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
 html.lk-still :is(.gv-fall, .gv-drop, .gv-fly) { display: none; }
 html.lk-still .gv-pop { animation: none !important; }
+/* the highlight that glides between menu items; it only shows while it is on its way */
+:is(.lk-places .lk-place, .lk-tabs a) { position: relative; z-index: 1; }
+:is(.lk-places .lk-place, .lk-tabs a)[aria-current=page] { z-index: 0; isolation: isolate; }
+:is(.lk-places .lk-place, .lk-tabs a)[aria-current=page]::before { content: ''; position: absolute; z-index: -1; inset: 0; border-radius: inherit; background: var(--glide); opacity: 0; pointer-events: none; }
+.lk-places { --glide: var(--lk-panel); }
+.lk-tabs, html[data-lk-route=grove] .lk-places { --glide: rgb(var(--forest)); }
+.lk-ghost { z-index: 0; }

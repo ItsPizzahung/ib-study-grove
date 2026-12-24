@@ -116,13 +116,25 @@
   /* on click, before the page moves the finished task to another place */
   document.addEventListener('click', e => { const b = e.target; if (!L.g || !document.documentElement.classList.contains('lk') || b.type !== 'checkbox' || !b.checked || !b.closest('#main') || b.closest('.lk-settings')) return; const r = b.getBoundingClientRect(); if (r.width) L.cheer(r.left + r.width / 2, r.top + r.height / 2); }, true);
 
-  /* ---------- arriving on a page: what's on the panel slides up, the stops on the trail appear in order ---------- */
-  const EASE = 'cubic-bezier(.2, .7, .2, 1)';
-  L.arrive = route => {
-    if (!L.moving() || !Element.prototype.animate) return; const all = q => [...document.querySelectorAll(q)], go = (el, from, ms, wait) => el.animate([from, {}], { duration: ms, delay: wait || 0, easing: EASE, fill: 'backwards' });
-    if (route === 'home') { all('.lk-panel > section').forEach((e, i) => go(e, { transform: 'translateY(22px)', opacity: 0 }, 340, i * 60));   /* not the panel itself: the page measures where that is */ all('.lk-hero').forEach(e => go(e, { opacity: 0 }, 320)); }
-    else if (route === 'plan') all('.lk-stop').forEach((e, i) => go(e, { opacity: 0, transform: 'translate(-15px, -15px) scale(.6)' }, 260, Math.min(i, 14) * 55));
-    else if (route === 'grove') all('.lk-window').forEach((e, i) => go(e, { opacity: 0, transform: 'translateY(16px)' }, 300, i * 45));
-    else all('#main').forEach(e => go(e, { opacity: 0 }, 200));
+  /* ---------- switching pages: the highlight glides along the menu, the page comes in from the side you go to, the old view melts into the new ---------- */
+  const EASE = 'cubic-bezier(.2, .7, .2, 1)', all = q => [...document.querySelectorAll(q)], BARS = ['.lk-places', '.lk-tabs > div'];
+  let left = null, ghost = null;
+  /* called while the old page is still there */
+  L.leave = () => { left = left || { scene: document.querySelector('.lk-scene'), pills: BARS.map(q => { const e = document.querySelector(q + ' [aria-current=page]'); return e && { e, r: e.getBoundingClientRect() }; }) }; };
+  L.arrive = (route, side) => {      /* side: 1 from the right, -1 from the left, 0 when the site opens */
+    const was = left; left = null; if (ghost) { ghost.remove(); ghost = null; }
+    if (!L.moving() || !Element.prototype.animate) return;
+    const go = (e, from, ms, wait) => e.animate([from, {}], { duration: ms, delay: wait || 0, easing: EASE, fill: 'backwards' }), slide = (q, ms, wait, far) => all(q).forEach((e, i) => go(e, { opacity: 0, transform: `translateX(${side * (far || 56)}px)` }, ms, i * (wait || 0)));
+    if (was) {
+      const box = document.querySelector('#root > div.flex');
+      if (was.scene && !was.scene.isConnected && box) { const g = ghost = was.scene; g.classList.add('lk-ghost'); g.setAttribute('aria-hidden', 'true'); box.append(g); const end = () => { g.remove(); if (ghost === g) ghost = null; }, a = g.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 380, easing: 'ease-out', fill: 'forwards' }); a.onfinish = a.oncancel = end; }
+      BARS.forEach((q, i) => { const o = was.pills[i], e = document.querySelector(q + ' [aria-current=page]'); if (!o || !e || o.e === e || !o.e.isConnected) return; const r = e.getBoundingClientRect(); if (!r.width || !o.r.width) return;
+        const time = { duration: 300, easing: EASE }; const from = getComputedStyle(o.e).color; e.animate([{ color: from, backgroundColor: 'transparent' }, { color: from, backgroundColor: 'transparent', offset: .25 }, { color: getComputedStyle(e).color, backgroundColor: 'transparent' }], 300); e.animate([{ opacity: 1, left: o.r.left - r.left + 'px', right: r.right - o.r.right + 'px' }, { opacity: 1, left: '0px', right: '0px' }], { ...time, pseudoElement: '::before' }); });
+      all('.lk-bottom [aria-current=page] svg').forEach(e => e.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.18)', offset: .6 }, {}], { duration: 280, easing: 'ease-out' }));
+    }
+    if (route === 'home') { if (side) { slide('.lk-hero', 300); slide('.lk-tree', 300); slide('.lk-panel', 340, 0, 90); slide('.lk-more', 340); } else { all('.lk-panel > section').forEach((e, i) => go(e, { transform: 'translateY(22px)', opacity: 0 }, 340, i * 60)); all('.lk-hero').forEach(e => go(e, { opacity: 0 }, 320)); } }   /* the panel may move sideways, never up or down: the page measures how high it is */
+    else if (route === 'plan') { slide('.lk-plan aside', 320); all('.lk-map').forEach(e => go(e, { opacity: 0 }, 260)); all('.lk-stop').forEach((e, i) => go(e, { opacity: 0, transform: 'translate(-15px, -15px) scale(.6)' }, 260, 80 + Math.min(i, 14) * 45)); }
+    else if (route === 'grove') { slide('.lk-home', 320); all('.lk-window').forEach((e, i) => go(e, { opacity: 0, transform: 'translateY(16px)' }, 300, i * 40)); }
+    else slide('#main', 300, 0, side ? 72 : 1);
   };
 })();
