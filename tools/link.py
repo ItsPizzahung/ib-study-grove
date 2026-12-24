@@ -2,11 +2,18 @@
 import re, sys
 from pathlib import Path
 page = Path(__file__).resolve().parent.parent / 'index.html'; t = old = page.read_text(encoding='utf-8', newline='')
-HOOK = 'window.grove={store:useStore,timer:useTimer};'; SPOT = 'useTimer.subscribe(i=>{try{'
+late = lambda *names: ','.join(f'get {k}(){{return {v}}}' for k, v in (n.split(':') if ':' in n else (n, n) for n in names))  # these are made further down the page than this spot
+HOOK = 'window.grove={store:useStore,timer:useTimer,React:reactExports,set Sidebar(f){Sidebar=f},set MobileNav(f){MobileNav=f},' + late('PAGES', 'ROUTES', 'ui:useUI', 'toast', 'cal:useCalendarSync', 'COLORS:COURSE_COLORS', 'HOME_CARDS', 'SHOP', 'CRITTERS', 'UPGRADES', 'upgradeCost') + ',state:groveState,go:navigate,route:useRoute,data:useAppData,now:useNow,nextUp,plan:buildTodayPlan,busy:useTodayBusy,events:buildEvents,key:todayKey,days:daysUntil,tick:toggleTaskWithToast,startTopic:startTopicSession,startDeadline:startDeadlineSession,startBlock:startPlanBlock,patch:patchPart,uid:uid$1,badges:useBadges,homeRows,QuestList,BossPanel,Section,Segmented,Deco,Critter};window.look&&window.look.start(window.grove);'
+SPOT = 'useTimer.subscribe(i=>{try{'
+HEAD = ''.join(f'<link rel="stylesheet" href="/look/{c}.css">' for c in ('fonts', 'look')) + ''.join(f'<script src="/look/{s}.js" defer></script>' for s in ('themes', 'scene', 'places', 'look'))  # has to come before the page's own script
 SCRIPTS = ['<script src="/deskpet-link.js" defer></script>']
-if 'window.grove={' in t: t = re.sub(r'window\.grove=\{[^;]*\};', lambda _: HOOK, t, count=1)
+if 'window.grove={' in t: t = re.sub(r'window\.grove=\{[^;]*\};(window\.look&&window\.look\.start\(window\.grove\);)?', lambda _: HOOK, t, count=1)
 elif t.count(SPOT) == 1: t = t.replace(SPOT, HOOK + SPOT)
 else: print('::warning::This version of the page is built differently, so the phone can only read it, not tick things off.')
+if HEAD not in t:
+    t = re.sub(r'<link rel="stylesheet" href="/look/[^>]*>|<script src="/look/[^>]*></script>', '', t)
+    if t.count('<script type="module"') == 1: t = t.replace('<script type="module"', HEAD + '<script type="module"')
+    else: print('::warning::No place for the new look, so the page shows its classic one.')
 for s in SCRIPTS:
     if s in t: continue
     if t.count('</body>') != 1: sys.exit('No single </body> to put the scripts before.')
