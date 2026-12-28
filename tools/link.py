@@ -22,6 +22,8 @@ LABEL = '" of ",MAX_LEVEL,'  # the old tree page says "level 5 of 30"; with the 
 if t.count(LABEL) == 1: t = t.replace(LABEL, '" of ",window.look?60:MAX_LEVEL,')
 ROW = [('className:"flex shrink-0 items-center",children:[Ct&&jsxRuntimeExports.jsx(IconButton,{label:`Start a focus session for ${i.title}`', 'className:"flex shrink-0 items-center",children:[window.look&&window.look.startTask?window.look.startTask(i):Ct&&jsxRuntimeExports.jsx(IconButton,{label:`Start a focus session for ${i.title}`'),
        ('icon:jsxRuntimeExports.jsx(Clock,{}),children:formatMinutes(i.estimatedMinutes)}),jsxRuntimeExports.jsx(Meta,{icon:jsxRuntimeExports.jsx(Flag,{className:FLAG[i.priority]})', 'icon:jsxRuntimeExports.jsx(Clock,{}),children:window.look&&window.look.taskTime?window.look.taskTime(i):formatMinutes(i.estimatedMinutes)}),jsxRuntimeExports.jsx(Meta,{icon:jsxRuntimeExports.jsx(Flag,{className:FLAG[i.priority]})')]  # a row on the Tasks page: Start, and time spent
+ROW.append(('items:[{label:"Edit",icon:jsxRuntimeExports.jsx(Pencil,{}),onSelect:()=>_({kind:"task",id:i.id})},{label:c?"Hide subtasks":"Subtasks"',
+            'items:[{label:"Edit",icon:jsxRuntimeExports.jsx(Pencil,{}),onSelect:()=>_({kind:"task",id:i.id})},...(window.look&&window.look.addTime?[{label:"Add time",icon:jsxRuntimeExports.jsx(Clock,{}),onSelect:()=>window.look.addTime(i.id)}]:[]),{label:c?"Hide subtasks":"Subtasks"'))      # and Add time in its menu
 for a, b in ROW:
     if t.count(a) == 1: t = t.replace(a, b)
     elif b not in t: print('::warning::The rows on the Tasks page are built differently, so they have no Start button or time spent.')

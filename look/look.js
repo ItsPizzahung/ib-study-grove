@@ -190,9 +190,13 @@
       on && h('div', null, h('p', { className: 'mb-1 text-sm font-semibold' }, 'Time of day'), h(g.Segmented, { label: 'Time of day', value: w, onChange: v => { save({ when: v }); L.repaint(); }, options: [{ value: 'auto', label: 'Follow the clock' }, { value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }, { value: 'midnight', label: 'Midnight' }] })), on && h('p', { className: 'text-sm' }, 'Colours come from your tree. ', h('a', { href: '#trees', className: 'font-semibold underline' }, 'Choose a tree'))));
   }
 
-  /* one session from 2026-12-28 was saved under a study topic but was work on a task: let it count there. Changes nothing for anyone else */
-  const relink = () => {
-    let off; const f = () => { if (!L.ready(g.cloud.getState())) return false; const s = g.store.getState(), x = s.sessions.find(x => x.id === 'ss_809feeabc01c'); if (x && !x.taskId && s.tasks.some(t => t.id === 'tk_c2a91a747dbf')) s.updateSession(x.id, { taskId: 'tk_c2a91a747dbf' }); if (off) off(); return true; };
+  /* 50 minutes of work on 2026-12-28 that no timer saw, added once because its owner asked. Changes nothing for anyone else */
+  const missed = () => {
+    let off; const f = () => {
+      if (!L.ready(g.cloud.getState())) return false; const s = g.store.getState(), t = s.tasks.find(t => t.id === 'tk_c2a91a747dbf');
+      if (t && !s.ib.grove.missed1228) { if (!s.sessions.some(x => x.id === 'ss_missed1228')) s.addSession({ id: 'ss_missed1228', subject: t.category, topic: t.title, startTime: '2026-12-28T10:16:00.000Z', duration: 50, studyMethod: 'practice-problems', status: 'completed', taskId: t.id }); g.patch('grove', { missed1228: true }); }
+      if (off) off(); return true;
+    };
     if (!f()) { off = g.cloud.subscribe(f); setTimeout(f, 7000); }
   };
   /* 50 minutes became the usual length on 2026-12-28. Done once for all devices, after sync, so choosing another length later sticks */
@@ -209,7 +213,7 @@
     queueMicrotask(() => {
       try {
         const Old = g.PAGES.preferences; g.PAGES.preferences = () => h('div', { className: 'lk-settings' }, h(LookSettings), h(Old)); if (!on) return;
-        L.old = { grove: g.PAGES.grove }; L.parts(); L.forestParts(); g.PAGES.trees = L.Trees; g.ROUTES.push('trees'); g.PAGES.home = Today; g.PAGES.tasks = Tasks(g.PAGES.tasks); g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint(); fifty(); relink();
+        L.old = { grove: g.PAGES.grove }; L.parts(); L.forestParts(); g.PAGES.trees = L.Trees; g.ROUTES.push('trees'); g.PAGES.home = Today; g.PAGES.tasks = Tasks(g.PAGES.tasks); g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint(); fifty(); missed();
         setInterval(() => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }); addEventListener('keydown', keys);
       } catch (e) { console.error('The new look could not start, showing the classic one.', e); document.documentElement.classList.remove('lk'); }
     });

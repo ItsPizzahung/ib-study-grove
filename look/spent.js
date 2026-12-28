@@ -22,6 +22,17 @@
   /* on the rows of the Tasks page */
   L.taskTime = t => { const m = g ? L.spent(t, g.store.getState()) : 0; return m ? `${say(m)} of ${say(t.estimatedMinutes)}` : say(t.estimatedMinutes); };
   L.startTask = t => !g || t.status === 'done' ? null : g.React.createElement('button', { type: 'button', className: 'lk-start', 'aria-label': `Start working on ${t.title}`, onClick: () => { const T = g.timer.getState(); T.openTimer({ subject: t.category, topic: t.title, method: 'practice-problems', taskId: t.id }); } }, 'Start');
+  /* work done without the timer */
+  L.addTime = id => {
+    const t = g.store.getState().tasks.find(t => t.id === id); if (!t) return; if (box) box.remove();
+    const shut = () => { box.close(); box.remove(); box = null; }, spent = L.spent(t, g.store.getState());
+    const put = m => { shut(); g.store.getState().addSession({ subject: t.category, topic: t.title, startTime: new Date(Date.now() - m * 6e4).toISOString(), duration: m, studyMethod: 'practice-problems', status: 'completed', taskId: id }); g.toast(`Added ${say(m)}. ${say(spent + m)} on this task now.`, { tone: 'success' }); setTimeout(() => ask(id), 0); };
+    const own = make('input', { type: 'number', min: 1, max: 600, inputMode: 'numeric', placeholder: 'Minutes' }); own.setAttribute('aria-label', 'Minutes');
+    box = make('dialog', { className: 'lk-ask', oncancel: e => { e.preventDefault(); shut(); } }, make('h2', { id: 'lk-ask-title', textContent: 'Add time you worked' }), make('b', { textContent: t.title }), make('p', { textContent: spent ? `${say(spent)} so far${t.estimatedMinutes ? ` of ${say(t.estimatedMinutes)}` : ''}.` : 'No time on it yet.' }),
+      make('div', { className: 'more' }, ...[15, 30, 50, 60].map(m => make('button', { type: 'button', textContent: '+ ' + say(m), onclick: () => put(m) }))),
+      make('form', { className: 'row', onsubmit: e => { e.preventDefault(); const m = Math.round(+own.value); if (m >= 1 && m <= 600) put(m); } }, own, make('button', { className: 'main', textContent: 'Add' }), make('button', { type: 'button', textContent: 'Cancel', onclick: shut })));
+    box.setAttribute('aria-labelledby', 'lk-ask-title'); document.body.append(box); box.showModal();
+  };
   L.watchTasks = grove => {
     g = grove; const old = g.store.getState().completeSession;
     g.store.setState({ completeSession: a => {
