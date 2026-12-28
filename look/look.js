@@ -134,8 +134,8 @@
   };
   const againRow = p => { const t = p.name; return h('li', { key: p.key, className: 'lk-again' },
     h('input', { type: 'checkbox', checked: false, onChange: () => g.finish(p), 'aria-label': `${p.course}: ${t}, reviewed` }),
-    h('button', { type: 'button', onClick: () => g.ui.getState().openModal({ kind: 'topic', id: p.topicId }) }, h('span', null, `${p.course}: ${t}`), h('small', null, [p.minutes && long(p.minutes), p.late < 0 ? `review ${away(p.late)}` : 'review today'].filter(Boolean).join(', '))),
-    h('button', { type: 'button', className: 'go', 'aria-label': `Start ${p.course}: ${t}`, onClick: () => g.startTopic(p.topicId, { minutes: p.minutes }) }, 'Start')); };
+    h('button', { type: 'button', onClick: () => g.ui.getState().openModal({ kind: 'topic', id: p.topicId }) }, h('span', null, `${p.course}: ${t}`), h('small', null, p.late < 0 ? `Review ${away(p.late)}` : 'Review today')),
+    h('button', { type: 'button', className: 'go', 'aria-label': `Start ${p.course}: ${t}`, onClick: () => g.startTopic(p.topicId) }, 'Start')); };
   const Tasks = Old => function TasksWithReviews() {
     const data = g.data(), again = dueAgain(data, g.now());
     return h(R.Fragment, null, h(Old), again.length ? h('section', { className: 'lk-todo lk-reviews' }, h('header', null, h('h2', null, 'Time to review again'), link('study', null, 'All topics')), h('ul', null, again.map(againRow))) : null);
@@ -189,6 +189,12 @@
       on && h('div', null, h('p', { className: 'mb-1 text-sm font-semibold' }, 'Time of day'), h(g.Segmented, { label: 'Time of day', value: w, onChange: v => { save({ when: v }); L.repaint(); }, options: [{ value: 'auto', label: 'Follow the clock' }, { value: 'day', label: 'Day' }, { value: 'night', label: 'Night' }, { value: 'midnight', label: 'Midnight' }] })), on && h('p', { className: 'text-sm' }, 'Colours come from your tree. ', h('a', { href: '#trees', className: 'font-semibold underline' }, 'Choose a tree'))));
   }
 
+  /* 50 minutes became the usual length on 2026-12-28. Done once for all devices, after sync, so choosing another length later sticks */
+  const fifty = () => {
+    let off; const f = () => { if (!L.ready(g.cloud.getState())) return false; const s = g.store.getState(); if (!s.ib.grove.fifty) { s.updateSettings({ focusPreset: '50/10' }); g.patch('grove', { fifty: true }); } if (off) off(); return true; };
+    if (!f()) { off = g.cloud.subscribe(f); setTimeout(f, 7000); }   /* signed out: nothing to wait for */
+  };
+
   /* called by the page just before it draws for the first time */
   L.start = grove => {
     g = L.g = grove; R = g.React; h = L.h = R.createElement; const on = !saved().classic; if (on) document.documentElement.classList.add('lk'); L.applyMotion();
@@ -196,7 +202,7 @@
     queueMicrotask(() => {
       try {
         const Old = g.PAGES.preferences; g.PAGES.preferences = () => h('div', { className: 'lk-settings' }, h(LookSettings), h(Old)); if (!on) return;
-        L.old = { grove: g.PAGES.grove }; L.parts(); L.forestParts(); g.PAGES.trees = L.Trees; g.ROUTES.push('trees'); g.PAGES.home = Today; g.PAGES.tasks = Tasks(g.PAGES.tasks); g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint();
+        L.old = { grove: g.PAGES.grove }; L.parts(); L.forestParts(); g.PAGES.trees = L.Trees; g.ROUTES.push('trees'); g.PAGES.home = Today; g.PAGES.tasks = Tasks(g.PAGES.tasks); g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint(); fifty();
         setInterval(() => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }); addEventListener('keydown', keys);
       } catch (e) { console.error('The new look could not start, showing the classic one.', e); document.documentElement.classList.remove('lk'); }
     });
