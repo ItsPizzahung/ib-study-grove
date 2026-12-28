@@ -127,15 +127,28 @@
   /* what Anki says, through Deskpet on this PC */
   function useCards() { const [, set] = R.useState(0); R.useEffect(() => { const f = () => set(n => n + 1); window.addEventListener('deskpet-cards', f); return () => window.removeEventListener('deskpet-cards', f); }, []); return window.deskpetCards || null; }
   L.cardLine = (c, saved) => { const n = x => (+x || 0).toLocaleString('en-GB'), done = Math.max(+(c && c.done) || 0, +saved || 0), bits = []; if (c && c.on && c.left > 0) bits.push(`${n(c.left)} ${c.left === 1 ? 'card' : 'cards'} due in Anki`); if (done) bits.push(`${n(done)} ${bits.length ? 'done' : done === 1 ? 'card done' : 'cards done'} today`); return bits.join(', '); };
+  /* study topics whose next review has come round again; ticking one plans the review after it */
+  const dueAgain = (data, now) => {
+    const inTask = new Set(g.priorities(data, now, 99).open.filter(p => p.kind === 'task').map(p => p.topicId));   /* a task about the same topic already stands for it */
+    return data.topics.filter(t => t.nextReview && g.days(t.nextReview, now) <= 0 && t.lastReviewed !== g.key(now) && !inTask.has(t.id)).sort((a, b) => a.nextReview.localeCompare(b.nextReview)).map(t => ({ key: 'again' + t.id, kind: 'study', refId: t.id, topicId: t.id, course: t.subject, name: t.topic, minutes: t.estimatedMinutes, late: g.days(t.nextReview, now) }));
+  };
+  const againRow = p => { const t = p.name; return h('li', { key: p.key, className: 'lk-again' },
+    h('input', { type: 'checkbox', checked: false, onChange: () => g.finish(p), 'aria-label': `${p.course}: ${t}, reviewed` }),
+    h('button', { type: 'button', onClick: () => g.ui.getState().openModal({ kind: 'topic', id: p.topicId }) }, h('span', null, `${p.course}: ${t}`), h('small', null, [p.minutes && long(p.minutes), p.late < 0 ? `review ${away(p.late)}` : 'review today'].filter(Boolean).join(', '))),
+    h('button', { type: 'button', className: 'go', 'aria-label': `Start ${p.course}: ${t}`, onClick: () => g.startTopic(p.topicId, { minutes: p.minutes }) }, 'Start')); };
+  const Tasks = Old => function TasksWithReviews() {
+    const data = g.data(), again = dueAgain(data, g.now());
+    return h(R.Fragment, null, h(Old), again.length ? h('section', { className: 'lk-todo lk-reviews' }, h('header', null, h('h2', null, 'Time to review again'), link('study', null, 'All topics')), h('ul', null, again.map(againRow))) : null);
+  };
   function Todo({ data, now }) {
     const [text, setText] = R.useState(''), key = g.key(now), cards = L.cardLine(useCards(), (data.ib.grove.anki || {})[key]), rank = { high: 0, medium: 1, low: 2 };
     const open = data.tasks.filter(t => t.status !== 'done' && (!t.dueDate || g.days(t.dueDate, now) <= 2)).sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9') || rank[a.priority] - rank[b.priority]);
-    const done = data.tasks.filter(t => t.status === 'done' && t.completedAt && g.key(new Date(t.completedAt)) === key), later = data.tasks.filter(t => t.status !== 'done').length - open.length;
+    const again = dueAgain(data, now), done = data.tasks.filter(t => t.status === 'done' && t.completedAt && g.key(new Date(t.completedAt)) === key), later = data.tasks.filter(t => t.status !== 'done').length - open.length;
     const row = t => { const n = t.dueDate ? g.days(t.dueDate, now) : null, d = t.status === 'done'; return h('li', { key: t.id, className: d ? 'done' : '' }, h('input', { type: 'checkbox', checked: d, onChange: () => g.tick(t.id), 'aria-label': `${t.title}, done` }), h('button', { type: 'button', onClick: () => g.ui.getState().openModal({ kind: 'task', id: t.id }) }, t.title), !d && n !== null && n !== 0 ? h('span', { className: n < 0 ? 'late' : '' }, away(n)) : null); };
     const add = e => { e.preventDefault(); const title = text.trim(); if (!title) return; g.store.getState().addTask({ title, dueDate: key }); setText(''); };
     return h('section', { className: 'lk-todo' }, h('header', null, h('h2', null, 'To do'), later > 0 && link('tasks', null, `${later} later`)),
       h('form', { onSubmit: add }, h('input', { value: text, onChange: e => setText(e.target.value), placeholder: 'Add a task for today', 'aria-label': 'Add a task for today', enterKeyHint: 'done' }), text.trim() && h('button', null, 'Add')),
-      h('ul', null, open.map(row), done.map(row)), !open.length && h('p', { className: 'lk-empty' }, done.length ? 'All done for today.' : 'Nothing to do today.'), cards && h('p', { className: 'lk-cardline' }, cards));
+      h('ul', null, open.map(row), again.map(againRow), done.map(row)), !open.length && !again.length && h('p', { className: 'lk-empty' }, done.length ? 'All done for today.' : 'Nothing to do today.'), cards && h('p', { className: 'lk-cardline' }, cards));
   }
   function Coming({ data, now }) {
     const all = L.stops(data, now), show = all.slice(0, 7);
@@ -183,7 +196,7 @@
     queueMicrotask(() => {
       try {
         const Old = g.PAGES.preferences; g.PAGES.preferences = () => h('div', { className: 'lk-settings' }, h(LookSettings), h(Old)); if (!on) return;
-        L.old = { grove: g.PAGES.grove }; L.parts(); L.forestParts(); g.PAGES.trees = L.Trees; g.ROUTES.push('trees'); g.PAGES.home = Today; g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint();
+        L.old = { grove: g.PAGES.grove }; L.parts(); L.forestParts(); g.PAGES.trees = L.Trees; g.ROUTES.push('trees'); g.PAGES.home = Today; g.PAGES.tasks = Tasks(g.PAGES.tasks); g.PAGES.plan = L.Plan; g.PAGES.grove = L.Grove; g.ROUTES.push('plan'); g.Sidebar = Nav; g.MobileNav = () => null; L.repaint();
         setInterval(() => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }, 6e4); document.addEventListener('visibilitychange', () => { if (!document.hidden && L.when(new Date()) !== L.now) L.repaint(); }); addEventListener('keydown', keys);
       } catch (e) { console.error('The new look could not start, showing the classic one.', e); document.documentElement.classList.remove('lk'); }
     });
