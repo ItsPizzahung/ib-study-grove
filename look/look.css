@@ -99,9 +99,23 @@ html.lk :is(.lk-top, .lk-tabs, .lk-bottom, .lk-today, .lk-plan, .lk-house, .lk-g
 .lk-todo li button { flex: 1; min-width: 0; text-align: left; padding: 6px 0; line-height: 1.3; overflow-wrap: anywhere; }
 .lk-todo li button:hover, .lk-coming li button:hover span:first-child { text-decoration: underline; text-underline-offset: 3px; }
 .lk-again button > span { display: block; }
-.lk-again small { display: block; font-size: 14px; color: rgb(var(--ink-3)); }
+.lk-todo li small { display: block; font-size: 14px; color: rgb(var(--ink-3)); }
 .lk-again button.go { flex: none; min-height: 34px; padding: 0 14px; border: 1px solid rgb(var(--line-strong)); border-radius: 10px; font-size: 14.5px; font-weight: 600; }
 .lk-again button.go:hover { background: rgb(var(--sunken)); text-decoration: none; }
+.lk-ask { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 24px 26px 22px; border: 1px solid rgb(var(--line)); border-radius: 22px; background: rgb(var(--surface)); color: rgb(var(--ink)); font-size: 16px; line-height: 1.45; }
+.lk-ask::backdrop { background: rgb(0 0 0 / .5); }
+.lk-ask h2 { font: 400 24px/1.2 var(--font-display); margin-bottom: 10px; }
+.lk-ask b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.lk-ask p { color: rgb(var(--ink-2)); }
+.lk-ask .bar { height: 8px; margin: 14px 0 4px; border-radius: 4px; background: rgb(var(--sunken)); overflow: hidden; }
+.lk-ask .bar i { display: block; height: 100%; border-radius: 4px; background: rgb(var(--forest)); }
+.lk-ask .more, .lk-ask .row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+.lk-ask .more span { flex-basis: 100%; color: rgb(var(--ink-2)); }
+.lk-ask button { min-height: 42px; padding: 0 16px; border: 1px solid rgb(var(--line-strong)); border-radius: 12px; font-weight: 600; }
+.lk-ask button:hover { background: rgb(var(--sunken)); }
+.lk-ask .main { background: rgb(var(--forest)); border-color: rgb(var(--forest)); color: rgb(var(--side-ink)); }
+.lk-ask .main:hover { background: rgb(var(--forest)); filter: brightness(1.08); }
+.lk-ask :focus-visible { outline: 3px solid var(--lk-acc, currentColor); outline-offset: 2px; }
 .lk-reviews { max-width: 1100px; margin-top: 20px; padding: 18px 28px 14px; border: 1px solid rgb(var(--line)); border-radius: 16px; background: rgb(var(--surface)); color: rgb(var(--ink)); font-size: 16px; }
 .lk-reviews header { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
 .lk-reviews h2 { font: 400 21px var(--font-display); }

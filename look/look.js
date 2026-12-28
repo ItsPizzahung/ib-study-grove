@@ -144,7 +144,8 @@
     const [text, setText] = R.useState(''), key = g.key(now), cards = L.cardLine(useCards(), (data.ib.grove.anki || {})[key]), rank = { high: 0, medium: 1, low: 2 };
     const open = data.tasks.filter(t => t.status !== 'done' && (!t.dueDate || g.days(t.dueDate, now) <= 2)).sort((a, b) => (a.dueDate || '9').localeCompare(b.dueDate || '9') || rank[a.priority] - rank[b.priority]);
     const again = dueAgain(data, now), done = data.tasks.filter(t => t.status === 'done' && t.completedAt && g.key(new Date(t.completedAt)) === key), later = data.tasks.filter(t => t.status !== 'done').length - open.length;
-    const row = t => { const n = t.dueDate ? g.days(t.dueDate, now) : null, d = t.status === 'done'; return h('li', { key: t.id, className: d ? 'done' : '' }, h('input', { type: 'checkbox', checked: d, onChange: () => g.tick(t.id), 'aria-label': `${t.title}, done` }), h('button', { type: 'button', onClick: () => g.ui.getState().openModal({ kind: 'task', id: t.id }) }, t.title), !d && n !== null && n !== 0 ? h('span', { className: n < 0 ? 'late' : '' }, away(n)) : null); };
+    const used = t => { const m = L.spent(t, data); return m ? h('small', null, t.estimatedMinutes ? `${long(m)} of ${long(t.estimatedMinutes)}` : `${long(m)} so far`) : null; };
+    const row = t => { const n = t.dueDate ? g.days(t.dueDate, now) : null, d = t.status === 'done'; return h('li', { key: t.id, className: d ? 'done' : '' }, h('input', { type: 'checkbox', checked: d, onChange: () => g.tick(t.id), 'aria-label': `${t.title}, done` }), h('button', { type: 'button', onClick: () => g.ui.getState().openModal({ kind: 'task', id: t.id }) }, t.title, !d && used(t)), !d && n !== null && n !== 0 ? h('span', { className: n < 0 ? 'late' : '' }, away(n)) : null); };
     const add = e => { e.preventDefault(); const title = text.trim(); if (!title) return; g.store.getState().addTask({ title, dueDate: key }); setText(''); };
     return h('section', { className: 'lk-todo' }, h('header', null, h('h2', null, 'To do'), later > 0 && link('tasks', null, `${later} later`)),
       h('form', { onSubmit: add }, h('input', { value: text, onChange: e => setText(e.target.value), placeholder: 'Add a task for today', 'aria-label': 'Add a task for today', enterKeyHint: 'done' }), text.trim() && h('button', null, 'Add')),
@@ -198,6 +199,7 @@
   /* called by the page just before it draws for the first time */
   L.start = grove => {
     g = L.g = grove; R = g.React; h = L.h = R.createElement; const on = !saved().classic; if (on) document.documentElement.classList.add('lk'); L.applyMotion();
+    try { L.watchTasks(g); } catch (e) { console.error('Tasks could not be timed.', e); }
     if (g.stageFor) { g.stageFor = L.stage; g.workEvents = L.moreEvents(g.workEvents); }
     queueMicrotask(() => {
       try {
