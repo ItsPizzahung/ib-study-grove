@@ -19,6 +19,9 @@
     if (over) row.before(make('div', { className: 'more' }, make('span', { textContent: 'Need more time?' }), ...[30, 60, 120].map(m => button('+ ' + say(m), '', () => { g.store.getState().updateTask(id, { estimatedMinutes: spent + m }); g.toast(`Added ${say(m)}. ${say(m)} left for this task.`, { tone: 'success' }); }))));
     box.setAttribute('aria-labelledby', 'lk-ask-title'); document.body.append(box); box.showModal();
   }
+  /* on the rows of the Tasks page */
+  L.taskTime = t => { const m = g ? L.spent(t, g.store.getState()) : 0; return m ? `${say(m)} of ${say(t.estimatedMinutes)}` : say(t.estimatedMinutes); };
+  L.startTask = t => !g || t.status === 'done' ? null : g.React.createElement('button', { type: 'button', className: 'lk-start', 'aria-label': `Start working on ${t.title}`, onClick: () => { const T = g.timer.getState(); T.openTimer({ subject: t.category, topic: t.title, method: 'practice-problems', taskId: t.id }); } }, 'Start');
   L.watchTasks = grove => {
     g = grove; const old = g.store.getState().completeSession;
     g.store.setState({ completeSession: a => {

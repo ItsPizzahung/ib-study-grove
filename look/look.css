@@ -102,6 +102,8 @@ html.lk :is(.lk-top, .lk-tabs, .lk-bottom, .lk-today, .lk-plan, .lk-house, .lk-g
 .lk-todo li small { display: block; font-size: 14px; color: rgb(var(--ink-3)); }
 .lk-again button.go { flex: none; min-height: 34px; padding: 0 14px; border: 1px solid rgb(var(--line-strong)); border-radius: 10px; font-size: 14.5px; font-weight: 600; }
 .lk-again button.go:hover { background: rgb(var(--sunken)); text-decoration: none; }
+.lk-start { min-height: 34px; margin-right: 6px; padding: 0 14px; border: 1px solid rgb(var(--line-strong)); border-radius: 10px; color: rgb(var(--ink)); font-size: 14.5px; font-weight: 600; }
+.lk-start:hover { background: rgb(var(--sunken)); }
 .lk-ask { width: min(440px, calc(100vw - 32px)); margin: auto; padding: 24px 26px 22px; border: 1px solid rgb(var(--line)); border-radius: 22px; background: rgb(var(--surface)); color: rgb(var(--ink)); font-size: 16px; line-height: 1.45; }
 .lk-ask::backdrop { background: rgb(0 0 0 / .5); }
 .lk-ask h2 { font: 400 24px/1.2 var(--font-display); margin-bottom: 10px; }
