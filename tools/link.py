@@ -5,7 +5,7 @@ page = Path(__file__).resolve().parent.parent / 'index.html'; t = old = page.rea
 late = lambda *names: ','.join(f'get {k}(){{return {v}}}' for k, v in (n.split(':') if ':' in n else (n, n) for n in names))  # these are made further down the page than this spot
 HOOK = 'window.grove={store:useStore,timer:useTimer,React:reactExports,set Sidebar(f){Sidebar=f},set MobileNav(f){MobileNav=f},get stageFor(){return stageFor},set stageFor(f){stageFor=f},get workEvents(){return workEvents},set workEvents(f){workEvents=f},' + late('PAGES', 'ROUTES', 'ui:useUI', 'toast', 'cal:useCalendarSync', 'cloud:useCloud', 'COLORS:COURSE_COLORS', 'HOME_CARDS', 'SHOP', 'CRITTERS', 'UPGRADES', 'upgradeCost') + ',state:groveState,go:navigate,route:useRoute,data:useAppData,now:useNow,nextUp,plan:buildTodayPlan,busy:useTodayBusy,events:buildEvents,key:todayKey,days:daysUntil,tick:toggleTaskWithToast,startTopic:startTopicSession,startDeadline:startDeadlineSession,startBlock:startPlanBlock,patch:patchPart,uid:uid$1,badges:useBadges,priorities:buildPriorities,finish:completePriority,homeRows,QuestList,BossPanel,Section,Segmented,Deco,Critter};window.look&&window.look.start(window.grove);'
 SPOT = 'useTimer.subscribe(i=>{try{'
-HEAD = ''.join(f'<link rel="stylesheet" href="/look/{c}.css">' for c in ('fonts', 'look')) + ''.join(f'<script src="/look/{s}.js" defer></script>' for s in ('themes', 'scene', 'trees1', 'trees2', 'trees3', 'trees4', 'forest', 'motion', 'places', 'spent', 'look'))  # has to come before the page's own script
+HEAD = ''.join(f'<link rel="stylesheet" href="/look/{c}.css">' for c in ('fonts', 'look')) + ''.join(f'<script src="/look/{s}.js" defer></script>' for s in ('themes', 'scene', 'trees1', 'trees2', 'trees3', 'trees4', 'forest', 'motion', 'places', 'spent', 'dates', 'look'))  # has to come before the page's own script
 SCRIPTS = ['<script src="/deskpet-link.js" defer></script>']
 if 'window.grove={' in t: t = re.sub(r'window\.grove=\{[^;]*\};(window\.look&&window\.look\.start\(window\.grove\);)?', lambda _: HOOK, t, count=1)
 elif t.count(SPOT) == 1: t = t.replace(SPOT, HOOK + SPOT)
@@ -27,5 +27,9 @@ ROW.append(('items:[{label:"Edit",icon:jsxRuntimeExports.jsx(Pencil,{}),onSelect
 for a, b in ROW:
     if t.count(a) == 1: t = t.replace(a, b)
     elif b not in t: print('::warning::The rows on the Tasks page are built differently, so they have no Start button or time spent.')
+# date boxes that always read dd/mm/yyyy, and the two spots that wrote a backup's date the browser's way
+t = re.sub(r'jsxRuntimeExports\.jsx\("input",(\{(?:id:"[^"]*",)?type:"date")', r'jsxRuntimeExports.jsx(window.look&&window.look.DateBox||"input",\1', t)
+if 'window.look.DateBox' not in t: print('::warning::The date boxes are built differently, so they follow the browser again.')
+t = t.replace('new Date(a.at).toLocaleString([],{day', 'new Date(a.at).toLocaleString("en-GB",{day').replace('new Date(a.at).toLocaleString()', 'new Date(a.at).toLocaleString("en-GB")')
 if t != old: page.write_text(t, encoding='utf-8', newline=''); print('Added.')
 else: print('Already there.')
